@@ -139,14 +139,29 @@
   function buzz(p) { if (settings.buzz && navigator.vibrate) { try { navigator.vibrate(p); } catch (e) { /* ignore */ } } }
 
   // ---------- motion ----------
-  let motionSeen = false, tiltV = 0, lastGamma = 0, baseline = 0, armed = false, motionListening = false;
+  // Angles in degrees. "a" is how far the screen faces up (+) or down (-) from upright, from -90 to 90.
+  // It comes from the screen's normal: sin(a) = cos(beta) * cos(gamma), which holds in portrait and in
+  // both landscape directions, on iOS and Android.
+  const TILT = { trigger: 35, neutral: 15, hold: 2, baseMax: 25, guardMs: 400, rearmHintMs: 1500 };
+  let motionSeen = false, motionListening = false;
+  let ang = null, base = 0, armed = false, overDir = 0, overCount = 0, disarmedAt = 0;
+  let xUp = 0, sideCount = 0, sideSign = 0, lastEvt = 0;
+  const calib = [];
   function onOrient(e) {
-    if (e.beta === null || e.gamma === null) return;
+    if (e.beta === null || e.gamma === null || e.beta === undefined) return;
     motionSeen = true;
+    const now = performance.now();
     const b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180;
-    const v = Math.cos(b) * Math.cos(g); // +1 screen faces ceiling, -1 faces floor, 0 upright
-    tiltV = tiltV * 0.6 + v * 0.4; lastGamma = e.gamma;
-    handleTilt();
+    const v = Math.max(-1, Math.min(1, Math.cos(b) * Math.cos(g)));
+    const raw = Math.asin(v) * 180 / Math.PI;
+    // Light smoothing; frame-rate aware so slow sensors are not over-smoothed.
+    const dt = lastEvt ? Math.min(200, now - lastEvt) : 16; lastEvt = now;
+    const k = 1 - Math.exp(-dt / 22);
+    ang = ang === null ? raw : ang + (raw - ang) * k;
+    xUp = -Math.cos(b) * Math.sin(g); // how much the phone's long edge points up (phone held sideways)
+    if (round.phase === 'ready') { calib.push({ t: now, a: ang }); while (calib.length && now - calib[0].t > 1500) calib.shift(); }
+    autoRotate();
+    handleTilt(now);
   }
   function listenMotion() { if (!motionListening) { window.addEventListener('deviceorientation', onOrient); motionListening = true; } }
   function unlistenMotion() { if (motionListening) { window.removeEventListener('deviceorientation', onOrient); motionListening = false; } }
@@ -157,12 +172,38 @@
     }
     return 'granted';
   }
-  function handleTilt() {
-    if (round.mode !== 'tilt' || round.phase !== 'play') return;
-    const d = tiltV - baseline;
-    if (Math.abs(d) < 0.3) { armed = true; return; }
-    if (!armed || performance.now() - round.shownAt < 450) return;
-    if (d < -0.6) { armed = false; answer(true); } else if (d > 0.6) { armed = false; answer(false); }
+  function calibrate() {
+    // Median of the last ~1.5 s of the countdown: how this player naturally holds the phone.
+    const xs = calib.map((c) => c.a).sort((p, q) => p - q);
+    const med = xs.length ? xs[Math.floor(xs.length / 2)] : 0;
+    base = Math.max(-TILT.baseMax, Math.min(TILT.baseMax, med));
+    armed = true; overDir = 0; overCount = 0;
+  }
+  function setRearmHint(on) { $('rearm-hint').hidden = !on; $('tilt-hints').hidden = on || round.mode !== 'tilt'; }
+  function handleTilt(now) {
+    if (round.mode !== 'tilt' || round.phase !== 'play' || ang === null) return;
+    const rel = ang - base;
+    if (Math.abs(rel) < TILT.neutral) {
+      if (!armed) setRearmHint(false);
+      armed = true; overDir = 0; overCount = 0; return;
+    }
+    if (!armed) { if (now - disarmedAt > TILT.rearmHintMs) setRearmHint(true); return; }
+    if (now - round.shownAt < TILT.guardMs) return;
+    const dir = rel <= -TILT.trigger ? 1 : rel >= TILT.trigger ? -1 : 0; // 1 = down (got it), -1 = up (pass)
+    if (!dir) { overDir = 0; overCount = 0; return; }
+    if (dir === overDir) overCount += 1; else { overDir = dir; overCount = 1; }
+    if (overCount >= TILT.hold) { armed = false; disarmedAt = now; overDir = 0; overCount = 0; answer(dir === 1); }
+  }
+  // With rotation lock on, the page stays portrait while the phone is sideways. Turn the game for the player.
+  function autoRotate() {
+    if (current !== 'game' || window.innerWidth >= window.innerHeight) { sideCount = 0; return; }
+    const s = xUp > 0.75 ? 1 : xUp < -0.75 ? -1 : 0;
+    if (s && s === sideSign) sideCount += 1; else { sideSign = s; sideCount = s ? 1 : 0; }
+    const want = sideSign > 0 ? 'rot90' : 'rotm90';
+    if (sideCount >= 20 && forced !== want) {
+      forced = want; applyRotation();
+      if (round.phase === 'wait-side') startCountdown(); else if (round.phase === 'play') requestAnimationFrame(fitWord);
+    }
   }
 
   // ---------- screen helpers ----------
@@ -215,14 +256,14 @@
         $('motion-reason').textContent = res === 'none' ? "This browser doesn't share motion data, so you can play with taps: tap the right side if you got it, the left side to pass." : 'You can play with taps: tap the right side if you got it, the left side to pass.';
         show('motion'); return;
       }
-      motionSeen = false; listenMotion();
+      motionSeen = false; ang = null; lastEvt = 0; listenMotion();
     }
     tryLandscape(); keepAwake();
     round.results = []; round.idx = -1; round.pending = false; round.remaining = settings.len * 1000; round.lastTick = -1;
     buildPool();
     $('ready-label').textContent = `${cat.name}, ${settings.len === 120 ? '2 minutes' : settings.len + ' seconds'}`;
     $('play-cat').textContent = cat.name;
-    $('tilt-hints').hidden = mode !== 'tilt';
+    $('tilt-hints').hidden = mode !== 'tilt'; $('rearm-hint').hidden = true;
     $('tap-zones').hidden = mode !== 'tap';
     $('layer-play').classList.toggle('tapmode', mode === 'tap');
     $('timebar').setAttribute('aria-valuemax', String(settings.len));
@@ -238,15 +279,14 @@
     round.phase = 'ready'; layer('ready');
     let n = 3; $('count').textContent = n; sfx.count();
     $('ready-hint').textContent = round.mode === 'tilt' ? 'Phone on your forehead, screen out' : 'Phone on your forehead, screen out. Friends tap to answer.';
-    const samples = [];
+    calib.length = 0;
     round.countTimer = setInterval(() => {
-      samples.push(tiltV);
       n -= 1;
       if (n > 0) { $('count').textContent = n; sfx.count(); return; }
       clearInterval(round.countTimer);
       if (round.mode === 'tilt') {
         if (!motionSeen) { round.mode = 'tap'; $('tilt-hints').hidden = true; $('tap-zones').hidden = false; $('layer-play').classList.add('tapmode'); toast("No motion detected on this phone, so you're playing with taps."); unlistenMotion(); }
-        else { const avg = samples.slice(-2).reduce((a, b) => a + b, 0) / Math.max(1, samples.slice(-2).length); baseline = Math.max(-0.4, Math.min(0.4, avg)); armed = true; }
+        else calibrate();
       }
       sfx.go(); startPlay();
     }, 1000);
@@ -340,7 +380,7 @@
     if (round.phase !== 'paused') return;
     keepAwake();
     if (round.wasCounting || !isLandscape()) startCountdown();
-    else { round.phase = 'play'; startPlay(); }
+    else { armed = false; disarmedAt = performance.now(); round.phase = 'play'; startPlay(); }
   }
   $('pause').addEventListener('click', pause);
   $('resume').addEventListener('click', () => { unlockAudio(); resume(); });
@@ -359,7 +399,7 @@
     if (forced && window.innerWidth < window.innerHeight) s.classList.add(forced); else if (forced && window.innerWidth >= window.innerHeight) forced = null;
   }
   $('force-rotate').addEventListener('click', () => {
-    forced = lastGamma > 0 ? 'rotm90' : 'rot90';
+    forced = xUp > 0 ? 'rot90' : 'rotm90';
     applyRotation(); startCountdown();
   });
   window.addEventListener('resize', () => {
@@ -407,5 +447,5 @@
   renderGrid('');
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (round.phase === 'play') fitWord(); });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.__tilt = { answer, round, get tiltV() { return tiltV; } }; // for testing
+  window.__tilt = { answer, round, TILT, get ang() { return ang; }, get base() { return base; }, get forced() { return forced; } }; // for testing
 })();
