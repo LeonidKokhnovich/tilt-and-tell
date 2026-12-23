@@ -129,3 +129,72 @@ button{font:inherit;color:inherit}
 .toast{position:fixed;left:50%;bottom:calc(24px + var(--safe-b));transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 16px;border-radius:12px;font-size:15px;max-width:90vw;z-index:20;box-shadow:0 4px 16px rgba(0,0,0,.2)}
 @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
 .rearm{margin:0;text-align:center;color:var(--soft);font-size:16px;min-height:22px}
+
+/* ===== Visual refresh: color per category and motion ===== */
+:root{--cat:#2449D8;--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.56,.64,1)}
+.light{background:radial-gradient(120% 60% at 100% 0%,#EEF0FA 0%,rgba(238,240,250,0) 60%),var(--ground)}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{border-radius:9px;flex:none}
+.h1{letter-spacing:-.5px}
+.tile{position:relative;flex-direction:column;justify-content:flex-start;gap:10px;min-height:112px;border-color:#E6E6E0;box-shadow:0 1px 2px rgba(21,23,28,.04);transition:transform .12s var(--ease),box-shadow .2s var(--ease),border-color .2s}
+.tile .tile-count{margin-top:auto}
+.badge{width:36px;height:36px;border-radius:10px;background:var(--hue);color:#fff;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;font-size:18px;line-height:1}
+.tile:hover{border-color:#D6D6CF;box-shadow:0 6px 18px rgba(21,23,28,.08)}
+.tile:active{transform:scale(.97);background:var(--surface);border-color:var(--hue)}
+.btn{transition:transform .12s var(--ease),background-color .15s}
+.btn:active,.icon-btn:active,.seg button:active{transform:scale(.97)}
+.cat-hero{background:var(--cat);color:#fff;border-radius:22px;padding:22px 20px 20px;display:flex;flex-direction:column;gap:6px;position:relative;overflow:hidden}
+.cat-hero .h1{color:#fff}
+.cat-hero p{margin:0;font-size:15px;line-height:1.45;color:rgba(255,255,255,.88)}
+.seg{position:relative;isolation:isolate}
+.seg::before{content:"";position:absolute;z-index:-1;top:0;left:0;height:56px;width:calc((100% - 20px)/3);border-radius:var(--r);background:var(--ink);transform:translateX(calc(var(--sel,0)*(100% + 10px)));transition:transform .28s var(--spring)}
+.seg button[aria-pressed="true"]{background:transparent;border-color:transparent;color:#fff}
+.seg button{transition:color .2s}
+.btn.primary{box-shadow:0 6px 16px rgba(36,73,216,.25)}
+
+/* screens */
+.screen.enter .scroll,.screen.enter .dock{animation:screenIn .28s var(--ease) both}
+.screen.enter .dock{animation-delay:.04s}
+@keyframes screenIn{from{opacity:0;transform:translateY(12px)}}
+.grid.stagger .tile{animation:tileIn .38s var(--ease) both;animation-delay:calc(var(--i)*22ms)}
+@keyframes tileIn{from{opacity:0;transform:translateY(14px) scale(.98)}}
+
+/* game stage tinted with the category color */
+.stage{background:radial-gradient(90% 120% at 50% 40%,color-mix(in oklab,var(--cat) 30%,#121419) 0%,#101216 75%)}
+.paused,#layer-timeup,.sideways{background:transparent}
+.count-wrap{position:relative;display:flex;align-items:center;justify-content:center;width:min(46vh,190px);height:min(46vh,190px)}
+.ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke:rgba(255,255,255,.9);stroke-width:5;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:0}
+.count-wrap.beat .ring circle{animation:ringRun 1s linear both}
+.count-wrap.beat .count{animation:countPop .45s var(--spring) both}
+@keyframes ringRun{from{stroke-dashoffset:1}}
+@keyframes countPop{from{opacity:0;transform:scale(1.5)}}
+.count{font-size:min(30vh,120px)}
+.word.word-in{animation:wordIn .3s var(--ease) both}
+@keyframes wordIn{from{opacity:0;transform:translateY(22px) scale(.96)}}
+.timebar.final #timefill{background:var(--pass)}
+.time.beat{animation:beat .35s var(--spring)}
+@keyframes beat{from{transform:scale(1.25)}}
+.time{display:inline-block;transform-origin:left center}
+.flash.reveal.got{animation:revealDown .32s var(--ease) both}
+.flash.reveal.pass{animation:revealUp .32s var(--ease) both}
+@keyframes revealDown{from{clip-path:circle(0% at 50% 110%)}to{clip-path:circle(150% at 50% 110%)}}
+@keyframes revealUp{from{clip-path:circle(0% at 50% -10%)}to{clip-path:circle(150% at 50% -10%)}}
+.flash .draw{stroke-dasharray:1;stroke-dashoffset:0}
+.flash.reveal .draw{animation:draw .34s .12s var(--ease) both}
+@keyframes draw{from{stroke-dashoffset:1}}
+.flash.reveal .rise{animation:rise .36s .1s var(--spring) both}
+@keyframes rise{from{transform:translateY(8px);opacity:0}}
+.flash.reveal .flash-head{animation:headIn .34s .06s var(--spring) both}
+@keyframes headIn{from{opacity:0;transform:scale(.86)}}
+.flash.reveal .flash-sub{animation:fadeUp .3s .16s var(--ease) both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}}
+#layer-timeup:not([hidden]) .flash-head{animation:headIn .42s var(--spring) both}
+
+/* results */
+.stat{box-shadow:0 8px 20px rgba(21,23,28,.08)}
+.screen.enter .stat{animation:headIn .4s .08s var(--spring) both}
+.screen.enter .stat.pass{animation-delay:.16s}
+.word-list.stagger li{animation:fadeUp .3s var(--ease) both;animation-delay:calc(.2s + var(--i)*40ms)}
+.word-list li{transition:background-color .2s}
+@media (prefers-reduced-motion:reduce){.seg::before{transition:none}}

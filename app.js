@@ -7,6 +7,10 @@
     set(k, v) { try { localStorage.setItem('tt:' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
   };
   const nf = new Intl.NumberFormat();
+  const HUES = ['#2449D8', '#0B7A70', '#B3245C', '#5B3FD0', '#C2410C', '#0E6BA8'];
+  const hueOf = (c) => HUES[CATS.indexOf(c) % HUES.length];
+  const reduceMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function replay(el, cls) { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
   const cap = (w) => w ? w.charAt(0).toLocaleUpperCase() + w.slice(1) : w;
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
@@ -26,6 +30,7 @@
     if (current === 'game' && name !== 'game') stopRound();
     SCREENS.forEach((s) => { $('screen-' + s).hidden = s !== name; });
     current = name;
+    if (name !== 'game') replay($('screen-' + name), 'enter');
     document.querySelector('meta[name="theme-color"]').content = name === 'game' ? '#15171C' : '#F6F6F3';
     if (push) history.pushState({ screen: name }, '');
     const h = $('screen-' + name).querySelector('h1');
@@ -49,14 +54,18 @@
   // ---------- home ----------
   const total = CATS.reduce((n, c) => n + c.words.length, 0);
   $('home-sub').textContent = `${CATS.length} categories, ${nf.format(total)} words`;
+  let firstGrid = true;
   function renderGrid(q) {
     const grid = $('cat-grid'); grid.textContent = '';
+    grid.classList.toggle('stagger', firstGrid); firstGrid = false;
     const query = q.trim().toLowerCase();
     const list = CATS.filter((c) => !query || c.name.toLowerCase().includes(query));
     list.forEach((c) => {
       const b = document.createElement('button');
       b.className = 'tile'; b.setAttribute('role', 'listitem');
-      b.innerHTML = '<span class="tile-name"></span><span class="tile-count"></span>';
+      b.style.setProperty('--hue', hueOf(c)); b.style.setProperty('--i', String(Math.min(grid.children.length, 14)));
+      b.innerHTML = '<span class="badge" aria-hidden="true"></span><span class="tile-name"></span><span class="tile-count"></span>';
+      b.querySelector('.badge').textContent = c.name.replace(/[^A-Za-z]/g, '').slice(0, 1);
       b.querySelector('.tile-name').textContent = c.name;
       b.querySelector('.tile-count').textContent = `${nf.format(c.words.length)} words`;
       b.addEventListener('click', () => openSetup(c));
@@ -77,6 +86,7 @@
   function lengthLabel(s) { return s === 120 ? '2-minute' : `${s}-second`; }
   function openSetup(c) {
     cat = c;
+    document.documentElement.style.setProperty('--cat', hueOf(c));
     $('setup-title').textContent = c.name;
     const top = c.words.slice(0, 80);
     const pick = [];
@@ -88,7 +98,7 @@
     show('setup');
   }
   function syncSetup() {
-    document.querySelectorAll('#length-seg button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.len === settings.len)));
+    document.querySelectorAll('#length-seg button').forEach((b, i) => { const on = +b.dataset.len === settings.len; b.setAttribute('aria-pressed', String(on)); if (on) $('length-seg').style.setProperty('--sel', String(i)); });
     $('tilt-toggle').checked = settings.tilt;
     $('start-round').textContent = `Start a ${lengthLabel(settings.len)} round`;
   }
@@ -268,6 +278,7 @@
     $('layer-play').classList.toggle('tapmode', mode === 'tap');
     $('timebar').setAttribute('aria-valuemax', String(settings.len));
     forced = null; applyRotation();
+    $('screen-game').style.setProperty('--cat', hueOf(cat));
     show('game');
     round.phase = 'ready';
     startCountdown();
@@ -277,12 +288,12 @@
     clearInterval(round.countTimer);
     if (!isLandscape()) { round.phase = 'wait-side'; layer('sideways'); return; }
     round.phase = 'ready'; layer('ready');
-    let n = 3; $('count').textContent = n; sfx.count();
+    let n = 3; $('count').textContent = n; sfx.count(); replay($('count-wrap'), 'beat');
     $('ready-hint').textContent = round.mode === 'tilt' ? 'Phone on your forehead, screen out' : 'Phone on your forehead, screen out. Friends tap to answer.';
     calib.length = 0;
     round.countTimer = setInterval(() => {
       n -= 1;
-      if (n > 0) { $('count').textContent = n; sfx.count(); return; }
+      if (n > 0) { $('count').textContent = n; sfx.count(); replay($('count-wrap'), 'beat'); return; }
       clearInterval(round.countTimer);
       if (round.mode === 'tilt') {
         if (!motionSeen) { round.mode = 'tap'; $('tilt-hints').hidden = true; $('tap-zones').hidden = false; $('layer-play').classList.add('tapmode'); toast("No motion detected on this phone, so you're playing with taps."); unlistenMotion(); }
@@ -306,6 +317,7 @@
     $('word').textContent = w;
     round.shownAt = performance.now();
     fitWord();
+    replay($('word'), 'word-in');
   }
   function fitWord() {
     const el = $('word'), box = $('word-box');
@@ -334,9 +346,10 @@
     round.phase = 'flash';
     const f = $('layer-flash');
     f.className = 'layer flash ' + (got ? 'got' : 'pass');
+    replay(f, 'reveal');
     $('flash-icon').innerHTML = got
-      ? '<svg aria-hidden="true" width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>'
-      : '<svg aria-hidden="true" width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6"/><path d="m6 12 6-6 6 6"/></svg>';
+      ? '<svg aria-hidden="true" width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path class="draw" pathLength="1" d="m5 12 5 5L20 7"/></svg>'
+      : '<svg aria-hidden="true" width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><g class="rise"><path d="M12 19V6"/><path d="m6 12 6-6 6 6"/></g></svg>';
     $('flash-head').textContent = got ? 'Got it' : 'Pass';
     $('flash-sub').textContent = got ? `${w} · ${g} so far` : `${w} · ${passed} passed`;
     layer('flash');
@@ -357,7 +370,8 @@
     t.classList.toggle('final', secs <= 10);
     $('timefill').style.transform = `scaleX(${left / (settings.len * 1000)})`;
     $('timebar').setAttribute('aria-valuenow', String(secs));
-    if (secs <= 10 && secs > 0 && secs !== round.lastTick && round.phase === 'play') { round.lastTick = secs; sfx.tick(); }
+    if (secs <= 10 && secs > 0 && secs !== round.lastTick && round.phase === 'play') { round.lastTick = secs; sfx.tick(); replay(t, 'beat'); }
+    $('timebar').classList.toggle('final', secs <= 10);
     if (left <= 0 && round.phase === 'play') timeUp();
   }
 
@@ -419,20 +433,28 @@
   function finish() {
     const results = round.results.slice();
     stopRound();
+    animateStats = true; staggerList = true;
     renderResults(results);
     show('results');
   }
-  let lastResults = [];
+  let lastResults = [], animateStats = false, staggerList = false;
+  function countUp(el, to, animate) {
+    if (!animate || reduceMotion() || to === 0) { el.textContent = to; return; }
+    const t0 = performance.now(), dur = Math.min(900, 250 + to * 60);
+    const step = (t) => { const p = Math.min(1, (t - t0) / dur); const e = 1 - Math.pow(1 - p, 3); el.textContent = Math.round(to * e); if (p < 1) requestAnimationFrame(step); };
+    el.textContent = 0; requestAnimationFrame(step);
+  }
   function renderResults(results) {
     lastResults = results;
     const got = results.filter((r) => r.got).length, passed = results.length - got;
     $('results-eyebrow').textContent = `Time's up · ${cat.name}`;
     $('results-title').textContent = got === 1 ? 'You got 1 word' : `You got ${got} words`;
-    $('stat-got').textContent = got; $('stat-pass').textContent = passed;
+    countUp($('stat-got'), got, animateStats); countUp($('stat-pass'), passed, animateStats); animateStats = false;
+    $('word-list').classList.toggle('stagger', staggerList); staggerList = false;
     const ul = $('word-list'); ul.textContent = '';
     if (!results.length) { const li = document.createElement('li'); li.className = 'empty-row'; li.textContent = 'No words this round.'; ul.appendChild(li); return; }
     results.forEach((r, i) => {
-      const li = document.createElement('li'); const b = document.createElement('button');
+      const li = document.createElement('li'); li.style.setProperty('--i', String(Math.min(i, 12))); const b = document.createElement('button');
       b.innerHTML = '<span class="w"></span><span class="st"></span>';
       b.querySelector('.w').textContent = r.word;
       const st = b.querySelector('.st'); st.textContent = r.got ? 'Got it' : 'Passed'; st.className = 'st ' + (r.got ? 'got' : 'pass');

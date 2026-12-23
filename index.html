@@ -25,7 +25,7 @@
   <section class="screen light" id="screen-home" aria-labelledby="home-title">
     <div class="scroll">
       <header class="bar">
-        <span class="wordmark">Tilt &amp; Tell</span>
+        <span class="brand"><svg class="logo" aria-hidden="true" width="30" height="30" viewBox="0 0 512 512"><rect width="512" height="512" rx="120" fill="#15171C"/><g transform="rotate(-18 256 256)"><rect x="96" y="166" width="320" height="180" rx="30" fill="#2449D8"/><rect x="128" y="196" width="256" height="120" rx="14" fill="#fff"/><rect x="170" y="240" width="172" height="32" rx="16" fill="#15171C"/></g><circle cx="402" cy="114" r="34" fill="#F0A233"/></svg><span class="wordmark">Tilt &amp; Tell</span></span>
         <button class="icon-btn" id="open-settings" aria-label="Settings">
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
         </button>
@@ -64,8 +64,10 @@
         </button>
         <span class="muted">Categories</span>
       </header>
-      <h1 id="setup-title" class="h1 big"></h1>
-      <p class="muted" id="setup-sub"></p>
+      <div class="cat-hero">
+        <h1 id="setup-title" class="h1 big"></h1>
+        <p id="setup-sub"></p>
+      </div>
       <div class="card">
         <span class="eyebrow">Sample words</span>
         <div class="chips" id="sample-words"></div>
@@ -162,7 +164,7 @@
           </button>
         </div>
         <div class="stage-mid">
-          <span class="count" id="count" aria-live="assertive">3</span>
+          <span class="count-wrap" id="count-wrap"><svg class="ring" aria-hidden="true" viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" pathLength="1"/></svg><span class="count" id="count" aria-live="assertive">3</span></span>
           <span class="stage-hint" id="ready-hint">Phone on your forehead, screen out</span>
         </div>
       </div>
